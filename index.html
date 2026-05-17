@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- KEAMANAN TINGKAT TINGGI ANTI-403 CLOUDFRONT -->
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>XAUUSD Workspace</title>
+    
+    <link rel="preconnect" href="https://s3.tradingview.com">
+    <link rel="preconnect" href="https://savdata.tradingview.com">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            /* COLORING KHAS APPLE MAC/IOS */
+            --bg-body: #f5f5f7; 
+            --bg-panel: rgba(255, 255, 255, 0.75); 
+            --bg-item: #ffffff;
+            --text-main: #1d1d1f; 
+            --text-muted: #86868b; 
+            --border-color: rgba(0, 0, 0, 0.05); 
+            --chart-bg: #ffffff;
+            --apple-blue: #0071e3; 
+        }
+
+        * {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+
+        body, html {
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-body); 
+            color: var(--text-main);
+            /* PERBAIKAN 144HZ & ANTI-MISS DRAWING: 
+               'manipulation' secara instan mematikan delay 300ms pada browser HP.
+               Sinyal jari Anda akan tembus ke dalam grafik di milidetik ke-0. 
+               Tidak akan ada lagi sentuhan drawing yang telat atau meleset! */
+            touch-action: manipulation !important; 
+            overscroll-behavior: none !important;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .glass-panel {
+            background: var(--bg-panel);
+            backdrop-filter: saturate(180%) blur(20px);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02); 
+            /* AKSELERASI HARDWARE GPU 165Hz */
+            transform: translateZ(0);
+            will-change: transform;
+        }
+
+        #charts-grid {
+            overscroll-behavior: none !important;
+            /* Isolasi render memori agar 165Hz lebih mulus */
+            contain: layout style paint;
+            transform: translateZ(0);
+        }
+        
+        #charts-grid::-webkit-scrollbar { display: none; }
+
+        .chart-cell-optim {
+            position: relative;
+            user-select: none !important;
+            cursor: crosshair;
+            background: var(--chart-bg);
+            border-radius: 0.5rem; 
+            overflow: hidden;
+            border: 1px solid rgba(0, 0, 0, 0.06); 
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+            /* AKSELERASI HARDWARE GPU 165Hz UNTUK SETIAP KOTAK GRAFIK */
+            transform: translateZ(0);
+            will-change: transform, opacity;
+        }
+
+        .chart-cell-optim [id^="tv_chart_"] {
+            pointer-events: auto !important;
+            /* PERBAIKAN: Menghapus touch-action: none agar Double-Tap berfungsi 100% */
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transition: none !important; 
+        }
+
+        .chart-cell-optim iframe {
+            /* TRIK SCALING AMAN ANTI-403: Memperkecil seluruh UI TradingView (Teks, Simbol, Logo) sebesar 15% */
+            width: 117.65% !important; /* Kalkulasi matematis: 100% / 0.85 untuk menjaga rasio asli */
+            height: 117.65% !important;
+            transform: scale(0.85) !important;
+            transform-origin: top left !important;
+            border: none !important;
+        }
+
+        .active-chart { display: block !important; }
+        .hidden-chart { display: none !important; }
+
+        /* PERBAIKAN POP-UP PRATINJAU: JAUH LEBIH SEAMLESS DAN MINIMALIS */
+        .preview-active-grid {
+            position: fixed !important;
+            top: calc(15vh + 3rem) !important; 
+            left: 0 !important;
+            right: 0 !important;
+            margin: 0 auto !important;
+            width: 92vw !important; 
+            max-width: 480px !important; 
+            height: calc(65vh - 3rem) !important; 
+            z-index: 110 !important;
+            border-radius: 0 0 1rem 1rem !important; 
+            box-shadow: 0 20px 40px -10px rgba(0,0,0,0.12) !important; 
+            /* PERCEPATAN TRANSISI DI DESAIN SEAMLESS */
+            transition: opacity 0.15s cubic-bezier(0.1, 1, 0.1, 1), transform 0.15s cubic-bezier(0.1, 1, 0.1, 1) !important;
+            background-color: var(--bg-panel) !important; 
+            backdrop-filter: saturate(180%) blur(20px) !important;
+            -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+            gap: 2px !important;
+            padding: 4px !important; 
+            overflow: hidden !important; 
+            border: 1px solid rgba(255, 255, 255, 0.8) !important;
+            border-top: none !important; 
+            will-change: transform, opacity;
+        }
+
+        .preview-active-header {
+            position: fixed !important;
+            top: 15vh !important; 
+            left: 0 !important;
+            right: 0 !important;
+            margin: 0 auto !important;
+            width: 92vw !important; 
+            max-width: 480px !important; 
+            height: 3rem !important;
+            z-index: 120 !important;
+            border-radius: 1rem 1rem 0 0 !important; 
+            padding: 0 1rem !important; 
+            background: var(--bg-panel) !important;
+            backdrop-filter: saturate(180%) blur(20px) !important;
+            -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.8) !important;
+            border-bottom: none !important;
+            transition: opacity 0.15s cubic-bezier(0.1, 1, 0.1, 1), transform 0.15s cubic-bezier(0.1, 1, 0.1, 1);
+            will-change: transform, opacity;
+        }
+
+        /* RESPONSIVITAS UKURAN POP-UP UNTUK TABLET (md) */
+        @media (min-width: 768px) {
+            .preview-active-grid, .preview-active-header {
+                width: 75vw !important;
+                max-width: 700px !important;
+            }
+            .preview-active-header {
+                top: 12vh !important;
+                height: 3.5rem !important;
+                padding: 0 1.25rem !important;
+            }
+            .preview-active-grid {
+                top: calc(12vh + 3.5rem) !important;
+                height: calc(72vh - 3.5rem) !important;
+            }
+        }
+
+        /* RESPONSIVITAS UKURAN POP-UP UNTUK LAPTOP/DESKTOP (lg) */
+        @media (min-width: 1024px) {
+            .preview-active-grid, .preview-active-header {
+                width: 55vw !important;
+                max-width: 850px !important;
+            }
+            .preview-active-header {
+                top: 14vh !important;
+                height: 3.5rem !important;
+            }
+            .preview-active-grid {
+                top: calc(14vh + 3.5rem) !important;
+                height: calc(68vh - 3.5rem) !important;
+            }
+        }
+
+        #charts-grid.hide-left-sidebar .chart-cell-optim [id^="tv_chart_"] {
+            left: -45px !important; /* Dikalkulasi ulang secara presisi untuk skala 0.85 (Sebelumnya 53px) */
+            width: calc(100% + 45px) !important;
+            max-width: none !important;
+        }
+
+        #charts-grid.hide-top-toolbar .chart-cell-optim [id^="tv_chart_"] {
+            top: -37px !important; /* Dikalkulasi ulang secara presisi untuk skala 0.85 (Sebelumnya 43px) */
+            height: calc(100% + 37px) !important;
+            max-height: none !important;
+        }
+
+        #charts-grid.preview-active-grid .chart-cell-optim [id^="tv_chart_"] {
+            top: -37px !important;
+            left: -45px !important;
+            width: calc(100% + 45px) !important;
+            height: calc(100% + 37px) !important;
+            max-width: none !important;
+            max-height: none !important;
+        }
+
+        /* EFEK APPLE GLASS KHUSUS SIDEBAR ATAS (Transparansi Ekstra 100% Aman) */
+        #top-control-bar .glass-panel {
+            background: rgba(255, 255, 255, 0.45) !important; /* Warna putih diturunkan opasitasnya agar sangat tembus pandang */
+            backdrop-filter: saturate(200%) blur(25px) !important; /* Efek blur ditingkatkan ala macOS */
+            -webkit-backdrop-filter: saturate(200%) blur(25px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.4) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.8) !important; /* Efek pantulan cahaya kaca di tepi atas */
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.01) !important;
+        }
+
+        /* LOGIKA AMAN: Sembunyikan page baru secara otomatis saat Pratinjau aktif murni menggunakan CSS, tanpa mengubah JS */
+        #charts-grid.preview-active-grid ~ #new-data-page,
+        #charts-grid.preview-active-grid ~ #notes-section,
+        #charts-grid.preview-active-grid ~ #method-section {
+            display: none !important;
+        }
+
+        .animating-now, .animating-now * { pointer-events: none !important; }
+        .asset-muted { color: var(--text-muted); }
+        
+        button {
+            /* PERCEPATAN 165HZ: Respon tombol instan 0.04s */
+            transition: all 0.04s cubic-bezier(0.1, 1, 0.1, 1) !important;
+            will-change: transform;
+            backface-visibility: hidden;
+        }
+
+        .text-apple-blue { color: var(--apple-blue) !important; }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <!-- KONTROL ATAS (MINIMALIS & RAMPING) -->
+    <section id="top-control-bar" class="p-1 md:p-1 shrink-0 z-20 relative w-full pb-0 md:pb-0">
+        <div class="glass-panel w-full rounded-md px-2 py-1.5 md:px-3 md:py-2 flex flex-wrap items-center justify-center md:justify-between gap-y-1.5 gap-x-3 border border-[rgba(0,0,0,0.05)] shadow-sm">
+            
+            <div class="flex items-baseline shrink-0">
+                <span class="text-[var(--text-main)] text-[12px] md:text-[13px] font-black mr-1.5 uppercase tracking-tighter">Gold</span>
+                <span class="asset-muted text-[10px] md:text-[11px] font-medium">/ U.S. Dollar</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center shrink-0">
+                
+                <button onclick="togglePreviewModal()" class="flex items-center gap-1 bg-[#0071e3] text-white hover:bg-[#0077ED] px-2.5 py-1 rounded text-[10px] md:text-[11px] font-bold transition-all shadow-sm focus:outline-none active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    <span class="inline-block uppercase tracking-wider">Pratinjau</span>
+                </button>
+
+                <div class="flex items-center gap-0.5 bg-white/60 p-0.5 rounded border border-white/80 shadow-sm">
+                    <button id="btn-toggle-sidebar" onclick="toggleSidebar()" class="p-1 asset-muted hover:bg-white hover:shadow-[0_1px_3px_rgba(0,0,0,0.05)] rounded transition-all active:scale-90" title="Toggle Sidebar Kiri">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 md:w-4 md:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><path d="M9 3v18"></path></svg>
+                    </button>
+                    <button id="btn-toggle-top-toolbar" onclick="toggleTopToolbar()" class="p-1 asset-muted hover:bg-white hover:shadow-[0_1px_3px_rgba(0,0,0,0.05)] rounded transition-all active:scale-90" title="Toggle Toolbar Atas">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 md:w-4 md:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><path d="M3 9h18"></path></svg>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-0.5 bg-white/60 p-0.5 rounded border border-white/80 shadow-sm">
+                    <button id="btn-layout-1" onclick="changeLayout('1')" class="layout-btn p-1 asset-muted hover:bg-white hover:shadow-[0_1px_3px_rgba(0,0,0,0.05)] rounded transition-all active:scale-90">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 md:w-4 md:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+                    </button>
+                    <button id="btn-layout-2v" onclick="changeLayout('2v')" class="layout-btn p-1 asset-muted hover:bg-white hover:shadow-[0_1px_3px_rgba(0,0,0,0.05)] rounded transition-all active:scale-90">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 md:w-4 md:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
+                    </button>
+                    <button id="btn-layout-4" onclick="changeLayout('4')" class="layout-btn p-1 asset-muted hover:bg-white hover:shadow-[0_1px_3px_rgba(0,0,0,0.05)] rounded transition-all active:scale-90">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 md:w-4 md:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line><line x1="3" y1="12" x2="21" y2="12"></line></svg>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- UBAH: overflow-hidden menjadi overflow-y-auto agar web bisa di-scroll ke bawah -->
+    <main id="main-canvas" class="flex-grow w-full relative p-1 md:p-1.5 z-10 overflow-y-auto overflow-x-hidden">
+        <!-- TAMBAHAN: shrink-0 untuk memastikan grafik tetap mengambil full layar penuh -->
+        <div id="charts-grid" class="w-full h-full shrink-0 grid gap-[2px]" data-current-layout=""></div>
+        
+        <!-- PAGE BARU DI BAWAH GRAFIK: SUPER DASHBOARD TRADINGVIEW WIDGETS (VERSI ULTRA RINGAN) -->
+        <section id="new-data-page" class="w-full mt-6 mb-12 px-1 md:px-2 flex flex-col gap-4">
+            
+            <div class="mb-2 px-2">
+                <h2 class="font-black text-[18px] tracking-tight uppercase text-[var(--text-main)]">Market Intelligence Dashboard</h2>
+                <p class="asset-muted text-[12px] font-medium mt-1">Koleksi widget murni teks & tabel. 100% Super ringan, tanpa lag, bebas Error 403.</p>
+            </div>
+
+            <!-- 9. TICKERS CARDS (Kartu Indeks Global - Baru & Sangat Ringan) -->
+            <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] w-full mt-0">
+                <div class="tradingview-widget-container">
+                    <div class="tradingview-widget-container__widget"></div>
+                    <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-tickers.js" async>
+                    {
+                    "symbols": [
+                        { "proName": "FOREXCOM:SPXUSD", "title": "S&P 500" },
+                        { "proName": "FOREXCOM:NSXUSD", "title": "US 100" },
+                        { "proName": "FX_IDC:EURUSD", "title": "EUR/USD" },
+                        { "proName": "BITSTAMP:BTCUSD", "title": "Bitcoin" },
+                        { "proName": "BITSTAMP:ETHUSD", "title": "Ethereum" }
+                    ],
+                    "colorTheme": "light",
+                    "isTransparent": true,
+                    "showSymbolLogo": true,
+                    "locale": "id"
+                    }
+                    </script>
+                </div>
+            </div>
+
+            <!-- GRID 3 KOLOM UNTUK DATA RINGAN -->
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mt-2">
+                
+                <!-- 2. MARKET QUOTES (Tabel Harga - Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-market-quotes.js" async>
+                        {
+                        "width": "100%",
+                        "height": "400",
+                        "symbolsGroups": [
+                            {
+                            "name": "Forex & Komoditas",
+                            "originalName": "Forex",
+                            "symbols": [
+                                { "name": "FOREXCOM:XAUUSD", "displayName": "Emas" },
+                                { "name": "OANDA:XAGUSD", "displayName": "Perak" },
+                                { "name": "TVC:DXY", "displayName": "Indeks Dolar" },
+                                { "name": "OANDA:EURUSD", "displayName": "EUR/USD" }
+                            ]
+                            }
+                        ],
+                        "showSymbolLogo": true,
+                        "isTransparent": true,
+                        "colorTheme": "light",
+                        "locale": "id"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 3. TOP STORIES / BERITA (Murni Teks - Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-timeline.js" async>
+                        {
+                        "feedMode": "all_symbols",
+                        "colorTheme": "light",
+                        "isTransparent": true,
+                        "displayMode": "regular",
+                        "width": "100%",
+                        "height": "400",
+                        "locale": "id"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 4. ECONOMIC CALENDAR (Murni Teks - Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-events.js" async>
+                        {
+                        "colorTheme": "light",
+                        "isTransparent": true,
+                        "width": "100%",
+                        "height": "400",
+                        "locale": "id",
+                        "importanceFilter": "-1,0,1",
+                        "currencyFilter": "USD,EUR,GBP,JPY"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 5. TECHNICAL ANALYSIS (Murni SVG Vektor - Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js" async>
+                        {
+                        "interval": "1h",
+                        "width": "100%",
+                        "isTransparent": true,
+                        "height": 400,
+                        "symbol": "FOREXCOM:XAUUSD",
+                        "showIntervalTabs": true,
+                        "displayMode": "single",
+                        "locale": "id",
+                        "colorTheme": "light"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 6. FOREX CROSS RATES (Tabel Murni - Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-forex-cross-rates.js" async>
+                        {
+                        "width": "100%",
+                        "height": "400",
+                        "currencies": [ "EUR", "USD", "JPY", "GBP", "CHF", "AUD", "CAD", "NZD" ],
+                        "isTransparent": true,
+                        "colorTheme": "light",
+                        "locale": "id"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 7. STOCK MARKET HOTLISTS (Tabel Murni - Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-hotlists.js" async>
+                        {
+                        "colorTheme": "light",
+                        "dateRange": "12M",
+                        "exchange": "US",
+                        "showChart": false,
+                        "locale": "id",
+                        "width": "100%",
+                        "height": "400",
+                        "largeChartUrl": "",
+                        "isTransparent": true,
+                        "showSymbolLogo": true,
+                        "showFloatingTooltip": false
+                        }
+                        </script>
+                    </div>
+                </div>
+
+            
+
+                <!-- 11. FINANCIALS (Data Fundamental - Baru & Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-financials.js" async>
+                        {
+                        "colorTheme": "light",
+                        "isTransparent": true,
+                        "largeChartUrl": "",
+                        "displayMode": "regular",
+                        "width": "100%",
+                        "height": "400",
+                        "symbol": "NASDAQ:AAPL",
+                        "locale": "id"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 13. FOREX SCREENER (Pemindai Forex - Ringan Tabel) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-screener.js" async>
+                        {
+                        "width": "100%",
+                        "height": "400",
+                        "defaultColumn": "overview",
+                        "defaultScreen": "general",
+                        "market": "forex",
+                        "showToolbar": true,
+                        "colorTheme": "light",
+                        "locale": "id",
+                        "isTransparent": true
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 14. STOCK SCREENER (Pemindai Saham AS - Ringan Tabel) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-screener.js" async>
+                        {
+                        "width": "100%",
+                        "height": "400",
+                        "defaultColumn": "overview",
+                        "defaultScreen": "most_active",
+                        "market": "america",
+                        "showToolbar": true,
+                        "colorTheme": "light",
+                        "locale": "id",
+                        "isTransparent": true
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 16. GLOBAL INDICES (Indeks Saham Dunia - Ringan Tabel) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-market-quotes.js" async>
+                        {
+                        "width": "100%",
+                        "height": "400",
+                        "symbolsGroups": [
+                            {
+                            "name": "Indeks Global",
+                            "originalName": "Indices",
+                            "symbols": [
+                                { "name": "FOREXCOM:SPXUSD", "displayName": "S&P 500" },
+                                { "name": "FOREXCOM:NSXUSD", "displayName": "Nasdaq 100" },
+                                { "name": "FOREXCOM:DJI", "displayName": "Dow Jones" },
+                                { "name": "INDEX:NKY", "displayName": "Nikkei 225" },
+                                { "name": "INDEX:FTSE", "displayName": "FTSE 100" }
+                            ]
+                            }
+                        ],
+                        "showSymbolLogo": true,
+                        "isTransparent": true,
+                        "colorTheme": "light",
+                        "locale": "id"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                
+
+                <!-- 19. MAJOR ETFs (ETF Global & Emas - Baru & Sangat Ringan) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-market-quotes.js" async>
+                        {
+                        "width": "100%",
+                        "height": "400",
+                        "symbolsGroups": [
+                            {
+                            "name": "ETF Utama Dunia",
+                            "originalName": "ETFs",
+                            "symbols": [
+                                { "name": "AMEX:SPY", "displayName": "S&P 500 ETF (SPY)" },
+                                { "name": "NASDAQ:QQQ", "displayName": "Invesco QQQ (Tech)" },
+                                { "name": "AMEX:GLD", "displayName": "SPDR Gold Trust" },
+                                { "name": "AMEX:SLV", "displayName": "iShares Silver Trust" },
+                                { "name": "AMEX:USO", "displayName": "US Oil Fund" }
+                            ]
+                            }
+                        ],
+                        "showSymbolLogo": true,
+                        "isTransparent": true,
+                        "colorTheme": "light",
+                        "locale": "id"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+                <!-- 20. TECH GIANTS (Saham Teknologi Raksasa - Baru & Ringan Tabel) -->
+                <div class="glass-panel p-3 rounded-xl border border-[rgba(0,0,0,0.05)] min-h-[400px]">
+                    <div class="tradingview-widget-container">
+                        <div class="tradingview-widget-container__widget"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-market-quotes.js" async>
+                        {
+                        "width": "100%",
+                        "height": "400",
+                        "symbolsGroups": [
+                            {
+                            "name": "Saham Teknologi (Mag 7)",
+                            "originalName": "Tech",
+                            "symbols": [
+                                { "name": "NASDAQ:AAPL", "displayName": "Apple" },
+                                { "name": "NASDAQ:NVDA", "displayName": "NVIDIA" },
+                                { "name": "NASDAQ:MSFT", "displayName": "Microsoft" },
+                                { "name": "NASDAQ:AMZN", "displayName": "Amazon" },
+                                { "name": "NASDAQ:GOOGL", "displayName": "Alphabet" }
+                            ]
+                            }
+                        ],
+                        "showSymbolLogo": true,
+                        "isTransparent": true,
+                        "colorTheme": "light",
+                        "locale": "id"
+                        }
+                        </script>
+                    </div>
+                </div>
+
+            
+
+            </div>
+        </section>
+
+        <!-- FITUR BARU: APPLE NOTES CLONE -->
+        <section id="notes-section" class="w-full mt-2 mb-6 px-1 md:px-2 flex flex-col gap-4">
+            <div class="mb-2 px-2 flex justify-between items-end flex-wrap gap-3 border-t border-[rgba(0,0,0,0.05)] pt-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-50 to-yellow-100 flex items-center justify-center border border-yellow-200 shadow-[0_2px_10px_rgba(234,179,8,0.15)]">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    </div>
+                    <div>
+                        <h2 class="font-black text-[18px] tracking-tight text-[var(--text-main)]">Catatan</h2>
+                        <p class="text-yellow-600/80 text-[12px] font-bold mt-0.5"><span id="notes-count">0</span> Catatan Tersimpan</p>
+                    </div>
+                </div>
+                <button onclick="openNoteModal()" class="text-yellow-600 bg-yellow-50 hover:bg-yellow-100 border border-yellow-200 px-3 py-1.5 rounded-lg text-[13px] font-bold transition-all shadow-sm active:scale-95 flex items-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    Buat Catatan
+                </button>
+            </div>
+            
+            <div id="notes-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 mt-1 px-1">
+                <!-- Status Kosong Notes -->
+                <div id="empty-notes-state" class="col-span-full flex flex-col items-center justify-center p-8 bg-white/50 rounded-2xl border border-[rgba(0,0,0,0.03)] text-center min-h-[150px]">
+                    <p class="text-[var(--text-muted)] font-medium text-[13px]">Tidak ada catatan</p>
+                </div>
+            </div>
+        </section>
+        <!-- AKHIR FITUR BARU: APPLE NOTES CLONE -->
+
+        <!-- BAGIAN BARU: JURNAL & METODE TRADING -->
+        <section id="method-section" class="w-full mt-2 mb-12 px-1 md:px-2 flex flex-col gap-4">
+            <div class="mb-2 px-2 flex justify-between items-end flex-wrap gap-3 border-t border-[rgba(0,0,0,0.05)] pt-6">
+                <div>
+                    <h2 class="font-black text-[18px] tracking-tight uppercase text-[var(--text-main)]">Jurnal & Metode Trading</h2>
+                    <p class="asset-muted text-[12px] font-medium mt-1">Catat strategi, unggah dokumen, dan simpan riwayat analisa Anda secara lokal.</p>
+                </div>
+                <button onclick="openMethodModal()" class="bg-[#0071e3] text-white px-4 py-2 rounded-lg text-[12px] font-bold hover:bg-[#0077ED] transition-all shadow-sm active:scale-95 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    Tambah Metode
+                </button>
+            </div>
+            
+            <div id="methods-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-2">
+                <!-- Status Kosong Bawaan -->
+                <div id="empty-method-state" class="col-span-full flex flex-col items-center justify-center p-8 glass-panel rounded-xl border border-[rgba(0,0,0,0.05)] text-center min-h-[200px]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="mb-3 opacity-50"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <p class="text-[var(--text-main)] font-bold text-[14px]">Belum ada metode tersimpan</p>
+                    <p class="asset-muted text-[12px] mt-1">Klik "Tambah Metode" untuk mulai mencatat strategi trading Anda.</p>
+                </div>
+            </div>
+        </section>
+
+    <!-- MODAL APPLE NOTES (ANTARMUKA PENGETIKAN BERGAYA IOS) -->
+    <div id="note-modal" class="fixed inset-0 z-[250] hidden bg-[#f5f5f7]/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-all duration-200">
+        <!-- PERUBAHAN: Saiz Diperkecil (max-w-lg), Ketinggian Auto, dan Radius Melengkung Penuh -->
+        <div class="bg-white w-full max-w-lg h-auto max-h-[80vh] rounded-2xl flex flex-col shadow-2xl relative transform scale-95 transition-transform duration-200" id="note-modal-content">
+            
+            <!-- Header Apple Notes -->
+            <div class="flex justify-between items-center px-4 py-3 border-b border-[rgba(0,0,0,0.05)] bg-white/90 backdrop-blur-sm z-10 rounded-t-2xl shrink-0">
+                <button onclick="closeNoteModal()" class="text-yellow-500 hover:text-yellow-600 font-bold text-[14px] flex items-center gap-1 transition-colors active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    Batal
+                </button>
+                <div class="flex items-center gap-4">
+                    <button id="btn-delete-note" onclick="deleteNoteFromModal()" class="text-gray-300 hover:text-red-500 transition-colors hidden active:scale-90" title="Hapus Catatan">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                    </button>
+                    <button onclick="saveNote()" class="text-yellow-500 font-bold hover:text-yellow-600 text-[14px] transition-colors active:scale-95">Simpan</button>
+                </div>
+            </div>
+
+            <!-- FITUR BARU: Pemilih Penanda Warna & Label Fungsi -->
+            <div class="px-5 md:px-6 pt-4 pb-2 shrink-0 flex items-center gap-2">
+                <input type="hidden" id="note-color" value="yellow">
+                <button type="button" onclick="selectNoteColor('yellow')" class="w-5 h-5 rounded-full bg-yellow-400 note-color-btn transition-all" data-color="yellow" title="Ide / Strategi"></button>
+                <button type="button" onclick="selectNoteColor('red')" class="w-5 h-5 rounded-full bg-red-500 note-color-btn transition-all" data-color="red" title="Penting / Urgent"></button>
+                <button type="button" onclick="selectNoteColor('green')" class="w-5 h-5 rounded-full bg-green-500 note-color-btn transition-all" data-color="green" title="Profit / Berhasil"></button>
+                <button type="button" onclick="selectNoteColor('blue')" class="w-5 h-5 rounded-full bg-blue-500 note-color-btn transition-all" data-color="blue" title="Analisa / Pantauan"></button>
+                <button type="button" onclick="selectNoteColor('purple')" class="w-5 h-5 rounded-full bg-purple-500 note-color-btn transition-all" data-color="purple" title="Evaluasi / Belajar"></button>
+                
+                <div class="ml-2 flex items-center gap-1.5 border-l border-gray-100 pl-3">
+                    <span id="note-color-label" class="text-[11px] font-bold text-yellow-500 uppercase tracking-wider">Ide / Strategi</span>
+                </div>
+            </div>
+            
+            <!-- Area Teks (Distraction Free & Minimalis) -->
+            <div class="px-5 md:px-6 pb-6 flex-grow flex flex-col overflow-y-auto custom-scrollbar relative">
+                <input type="hidden" id="note-id">
+                <p id="note-date-label" class="text-left text-[11px] text-gray-400 font-medium mb-3 uppercase tracking-wider"></p>
+                <input type="text" id="note-title" placeholder="Judul Catatan" class="w-full text-[20px] md:text-[22px] font-black text-[var(--text-main)] bg-transparent border-none focus:outline-none focus:ring-0 mb-2 placeholder-gray-300 p-0">
+                <textarea id="note-body" placeholder="Mulai mengetik..." class="w-full flex-grow text-[14px] md:text-[15px] text-[var(--text-main)] bg-transparent border-none focus:outline-none focus:ring-0 resize-none placeholder-gray-300 leading-relaxed p-0 min-h-[150px]"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL METODE TRADING -->
+    <div id="method-modal" class="fixed inset-0 z-[200] hidden bg-[#f5f5f7]/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-all duration-200">
+        <div class="glass-panel w-full max-w-lg rounded-2xl p-5 md:p-6 shadow-2xl relative transform scale-95 transition-transform duration-200" id="method-modal-content">
+            <button onclick="closeMethodModal()" class="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors active:scale-90">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <h3 id="modal-title" class="font-black text-[18px] text-[var(--text-main)] mb-4">Tambah Metode Baru</h3>
+            
+            <form id="method-form" onsubmit="saveMethod(event)" class="flex flex-col gap-4">
+                <input type="hidden" id="method-id">
+                
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Nama Metode</label>
+                    <input type="text" id="method-name" required class="bg-white/80 border border-[rgba(0,0,0,0.05)] rounded-lg px-3 py-2 text-[13px] text-[var(--text-main)] focus:outline-none focus:border-apple-blue focus:ring-1 focus:ring-apple-blue transition-all shadow-sm" placeholder="Contoh: Scalping Gold 1M">
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Keterangan Metode</label>
+                    <textarea id="method-desc" required rows="3" class="bg-white/80 border border-[rgba(0,0,0,0.05)] rounded-lg px-3 py-2 text-[13px] text-[var(--text-main)] focus:outline-none focus:border-apple-blue focus:ring-1 focus:ring-apple-blue transition-all shadow-sm resize-none" placeholder="Jelaskan detail strategi Anda di sini..."></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-[rgba(0,0,0,0.05)] pt-4 mt-1">
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">File PDF</label>
+                        <input type="file" id="method-pdf" accept=".pdf" class="text-[10px] w-full file:mr-2 file:py-1.5 file:px-2.5 file:rounded-md file:border-0 file:text-[10px] file:font-bold file:bg-[#0071e3]/10 file:text-[#0071e3] hover:file:bg-[#0071e3]/20 transition-all cursor-pointer">
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">File Word</label>
+                        <input type="file" id="method-word" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="text-[10px] w-full file:mr-2 file:py-1.5 file:px-2.5 file:rounded-md file:border-0 file:text-[10px] file:font-bold file:bg-[#0071e3]/10 file:text-[#0071e3] hover:file:bg-[#0071e3]/20 transition-all cursor-pointer">
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">Gambar</label>
+                        <input type="file" id="method-image" accept="image/*" class="text-[10px] w-full file:mr-2 file:py-1.5 file:px-2.5 file:rounded-md file:border-0 file:text-[10px] file:font-bold file:bg-[#0071e3]/10 file:text-[#0071e3] hover:file:bg-[#0071e3]/20 transition-all cursor-pointer">
+                    </div>
+                </div>
+
+                <button type="submit" class="mt-4 w-full bg-[#0071e3] text-white font-bold py-2.5 rounded-lg text-[13px] hover:bg-[#0077ED] transition-all active:scale-[0.98] shadow-md flex justify-center items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                    Simpan Metode
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PRATINJAU METODE (VIEWER BARU) -->
+    <div id="view-method-modal" class="fixed inset-0 z-[200] hidden bg-[#f5f5f7]/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 opacity-0 transition-all duration-200">
+        <div class="glass-panel w-full max-w-4xl h-[95vh] sm:h-[90vh] rounded-2xl flex flex-col shadow-2xl relative transform scale-95 transition-transform duration-200" id="view-method-modal-content">
+            
+            <div class="flex justify-between items-center p-4 md:p-5 border-b border-[rgba(0,0,0,0.05)] shrink-0 bg-white/50 rounded-t-2xl">
+                <h3 class="font-black text-[16px] md:text-[18px] text-[var(--text-main)] flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0071e3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    Detail Jurnal
+                </h3>
+                <button onclick="closeViewModal()" class="text-[var(--text-muted)] hover:text-red-500 bg-black/5 hover:bg-red-50 rounded-full p-1.5 transition-colors active:scale-90 shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            
+            <div class="p-4 md:p-6 overflow-y-auto flex-grow flex flex-col gap-6 custom-scrollbar">
+                
+                <div>
+                    <h4 id="view-method-name" class="font-black text-[20px] md:text-[24px] text-[var(--text-main)] mb-2 tracking-tight"></h4>
+                    <p id="view-method-desc" class="text-[13px] md:text-[14.5px] text-[var(--text-muted)] whitespace-pre-wrap leading-relaxed font-medium bg-white/40 p-4 rounded-xl border border-[rgba(0,0,0,0.03)]"></p>
+                </div>
+
+                <div id="view-image-container" class="hidden flex-col gap-2">
+                    <h5 class="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                        Gambar Lampiran
+                    </h5>
+                    <div class="bg-gray-100/50 p-2 rounded-xl border border-[rgba(0,0,0,0.05)]">
+                        <img id="view-method-image" class="w-full max-h-[500px] object-contain rounded-lg shadow-sm" src="" alt="Gambar Metode">
+                    </div>
+                </div>
+
+                <div id="view-pdf-container" class="hidden flex-col gap-2 h-[450px] md:h-[600px] shrink-0">
+                    <h5 class="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex justify-between items-center">
+                        <span class="flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                            Pratinjau PDF
+                        </span>
+                        <span id="view-pdf-name" class="text-[10px] bg-red-50 border border-red-100 text-red-600 px-2.5 py-0.5 rounded-full lowercase tracking-normal font-medium max-w-[150px] truncate"></span>
+                    </h5>
+                    <iframe id="view-method-pdf" class="w-full h-full rounded-xl border border-[rgba(0,0,0,0.1)] shadow-sm bg-gray-50" src=""></iframe>
+                </div>
+
+                <div id="view-word-container" class="hidden flex-col gap-2">
+                    <h5 class="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        Dokumen Word
+                    </h5>
+                    <div class="p-4 bg-blue-50/50 border border-blue-100 rounded-xl flex items-center justify-between gap-4 flex-wrap">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-lg bg-blue-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <span class="font-black text-[14px]">W</span>
+                            </div>
+                            <div>
+                                <p id="view-word-name" class="text-[13px] font-bold text-blue-900 line-clamp-1"></p>
+                                <p class="text-[11px] text-blue-600/80 font-medium">Browser tidak mendukung pratinjau MS Word. Silakan unduh.</p>
+                            </div>
+                        </div>
+                        <button id="view-word-download-btn" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-[12px] font-bold hover:bg-blue-700 transition-colors shadow-md active:scale-95 whitespace-nowrap">
+                            Unduh Dokumen
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="preview-backdrop" class="fixed inset-0 z-[100] hidden bg-[#f5f5f7]/40 backdrop-blur-md transition-all duration-100 opacity-0"></div>
+    
+    <div id="preview-header" class="hidden justify-between items-center opacity-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-[#0071e3] flex items-center justify-center shadow-md">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </div>
+            <div class="flex flex-col">
+                <h2 class="font-black text-[15px] tracking-tight leading-tight uppercase text-[var(--text-main)]">Pratinjau Workspace</h2>
+                <p class="asset-muted text-[10px] font-bold opacity-80 uppercase">Clean HD Mode</p>
+            </div>
+        </div>
+        <button onclick="togglePreviewModal()" class="flex items-center justify-center bg-white border border-[rgba(0,0,0,0.05)] text-[var(--text-main)] w-8 h-8 rounded-full shadow-sm hover:bg-gray-50 transition-all active:scale-90">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+    </div>
+
+    <!-- LOGIKA JARINGAN DAN ANTI-403 AMAN TERKUNCI -->
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    <script type="text/javascript">
+        const layouts = {
+            '1':  { cols: 1, rows: 1, count: 1 },
+            '2v': { cols: 2, rows: 1, count: 2 },
+            '4':  { cols: 2, rows: 2, count: 4 }
+        };
+
+        let isChartLoaded = [false, false, false, false];
+        let chartQueue = [];
+        let isProcessingQueue = false;
+
+        function processQueue() {
+            if (chartQueue.length === 0) {
+                isProcessingQueue = false;
+                return;
+            }
+            isProcessingQueue = true;
+            if (typeof TradingView === 'undefined') {
+                setTimeout(processQueue, 500);
+                return;
+            }
+            const index = chartQueue.shift();
+            const cell = document.getElementById(`cell_${index}`);
+            if (cell && cell.classList.contains('active-chart') && !isChartLoaded[index]) {
+                try {
+                    /* PREVENTIF 403: Bersihkan memori kontainer sebelum memuat ulang iframe */
+                    const container = document.getElementById(`tv_chart_${index}`);
+                    if(container) container.innerHTML = '';
+
+                    /* PERBAIKAN TIMEFRAME: Mengubah parameter '60' (1 Jam) menjadi '180' (3 Jam) */
+                    createTVWidget(`tv_chart_${index}`, '180');
+                    isChartLoaded[index] = true;
+                    /* WAKTU TUNGGU SANGAT AMAN (2.5 Detik) UNTUK MENGHINDARI RATE LIMIT CLOUDFRONT WAF */
+                    setTimeout(processQueue, 2500); 
+                } catch (e) {
+                    console.error("Gagal memuat widget:", e);
+                    setTimeout(processQueue, 2500);
+                }
+            } else {
+                /* Gunakan RequestAnimationFrame agar tidak memblokir kecepatan UI 165Hz */
+                window.requestAnimationFrame(() => {
+                    processQueue(); 
+                });
+            }
+        }
+
+        function createTVWidget(containerId, interval) {
+            new TradingView.widget({
+                "autosize": true,
+                "symbol": "FOREXCOM:XAUUSD", 
+                "interval": interval,
+                "timezone": "Asia/Jakarta",
+                "theme": "light",
+                "style": "1",
+                "locale": "id",
+                "enable_publishing": false,
+                "backgroundColor": "#ffffff", 
+                "gridColor": "#f0f3fa",
+                "hide_top_toolbar": false, 
+                "hide_side_toolbar": false,
+                "hide_legend": false,
+                "container_id": containerId,
+                "save_image": false,
+                "hide_volume": true,
+                "support_host": "https://www.tradingview.com",
+                
+                /* --- FITUR SIDEBAR ATAS (TOP TOOLBAR TERMINAL) 100% AMAN --- */
+                "allow_symbol_change": true, /* MENGAKTIFKAN KOTAK PENCARIAN & GANTI DATA ASET KIRI ATAS */
+                "show_popup_button": true,   /* MENGAKTIFKAN TOMBOL POP-UP EKSPLORASI KANAN ATAS */
+                "enabled_features": ["header_undo_redo"], /* MENGAKTIFKAN NATIVE UNDO/REDO DI TOOLBAR ATAS AGAR MUNCUL DI SEBELAH INDIKATOR SAAT MENGGAMBAR */
+                
+                /* --- 5 FITUR BARU TERMINAL KANAN & BAWAH --- */
+                "watchlist": [
+                    "FOREXCOM:XAUUSD",
+                    "OANDA:XAGUSD",
+                    "TVC:DXY",
+                    "OANDA:EURUSD",
+                    "OANDA:GBPUSD",
+                    "OANDA:USDJPY",
+                    "TVC:USOIL",
+                    "BINANCE:BTCUSDT"
+                ],
+                /* 2. Details: Info OHLC & profil aset di sidebar kanan terminal */
+                "details": true,
+                /* 3. Hotlist: Pemantau aset teraktif / pergerakan terbesar hari ini */
+                "hotlist": true,
+                /* 4. Calendar: Berita & event fundamental di sidebar terminal */
+                "calendar": true,
+                /* 5. With Date Ranges: Bar navigasi rentang waktu cepat di bawah grafik */
+                "withdateranges": true
+            });
+        }
+
+        function setupChartsDOM() {
+            const grid = document.getElementById('charts-grid');
+            if (!grid) return; 
+            grid.innerHTML = ''; 
+            for (let i = 0; i < 4; i++) {
+                const cell = document.createElement('div');
+                cell.id = `cell_${i}`;
+                cell.className = "chart-cell-optim hidden-chart"; 
+                const chartContainer = document.createElement('div');
+                chartContainer.id = `tv_chart_${i}`;
+                chartContainer.className = "w-full h-full absolute inset-0";
+                
+                cell.appendChild(chartContainer);
+                grid.appendChild(cell);
+            }
+        }
+
+        function changeLayout(layoutType) {
+            const grid = document.getElementById('charts-grid');
+            if (!grid) return;
+            
+            window.requestAnimationFrame(() => {
+                grid.dataset.currentLayout = layoutType;
+                setTimeout(() => localStorage.setItem('saved_workspace_layout', layoutType), 0);
+                
+                const config = layouts[layoutType];
+                let cols = config.cols;
+                let rows = config.rows;
+                
+                if (layoutType === '2v' && window.innerWidth < 768) {
+                    cols = 1; rows = 2;
+                }
+                
+                grid.dataset.lastOrientation = window.innerWidth < 768 ? 'mobile' : 'desktop';
+                
+                document.querySelectorAll('.layout-btn').forEach(btn => {
+                    btn.classList.remove('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]');
+                    btn.classList.add('asset-muted');
+                });
+                const activeBtn = document.getElementById(`btn-layout-${layoutType}`);
+                if(activeBtn) {
+                    activeBtn.classList.add('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]');
+                    activeBtn.classList.remove('asset-muted');
+                }
+
+                grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+                grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+
+                for (let i = 0; i < 4; i++) {
+                    const cell = document.getElementById(`cell_${i}`);
+                    if (!cell) continue;
+                    if (i < config.count) {
+                        cell.classList.remove('hidden-chart');
+                        cell.classList.add('active-chart');
+                        if (!isChartLoaded[i] && !chartQueue.includes(i)) {
+                            chartQueue.push(i);
+                        }
+                    } else {
+                        cell.classList.remove('active-chart');
+                        cell.classList.add('hidden-chart');
+                    }
+                }
+
+                if (!isProcessingQueue && chartQueue.length > 0) {
+                    setTimeout(processQueue, 50);
+                }
+            });
+        }
+
+        function toggleSidebar() {
+            const grid = document.getElementById('charts-grid');
+            const btn = document.getElementById('btn-toggle-sidebar');
+            if (!grid || !btn) return;
+            
+            window.requestAnimationFrame(() => {
+                grid.classList.toggle('hide-left-sidebar');
+                const isHidden = grid.classList.contains('hide-left-sidebar');
+                setTimeout(() => localStorage.setItem('saved_hide_sidebar', isHidden ? 'true' : 'false'), 0);
+                if (isHidden) {
+                    btn.classList.add('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]');
+                    btn.classList.remove('asset-muted');
+                } else {
+                    btn.classList.remove('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]');
+                    btn.classList.add('asset-muted');
+                }
+            });
+        }
+
+        function toggleTopToolbar() {
+            const grid = document.getElementById('charts-grid');
+            const btn = document.getElementById('btn-toggle-top-toolbar');
+            if (!grid || !btn) return;
+            
+            window.requestAnimationFrame(() => {
+                grid.classList.toggle('hide-top-toolbar');
+                const isHidden = grid.classList.contains('hide-top-toolbar');
+                setTimeout(() => localStorage.setItem('saved_hide_top_toolbar', isHidden ? 'true' : 'false'), 0);
+                if (isHidden) {
+                    btn.classList.add('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]');
+                    btn.classList.remove('asset-muted');
+                } else {
+                    btn.classList.remove('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]');
+                    btn.classList.add('asset-muted');
+                }
+            });
+        }
+
+        window.onload = function() {
+            setupChartsDOM(); 
+            const lastSavedLayout = localStorage.getItem('saved_workspace_layout') || '1';
+            changeLayout(lastSavedLayout);
+            
+            const isSidebarHidden = localStorage.getItem('saved_hide_sidebar') === 'true';
+            if (isSidebarHidden) {
+                const grid = document.getElementById('charts-grid');
+                const btn = document.getElementById('btn-toggle-sidebar');
+                if (grid) grid.classList.add('hide-left-sidebar');
+                if (btn) { btn.classList.add('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]'); btn.classList.remove('asset-muted'); }
+            }
+
+            const isTopToolbarHidden = localStorage.getItem('saved_hide_top_toolbar') === 'true';
+            if (isTopToolbarHidden) {
+                const grid = document.getElementById('charts-grid');
+                const btn = document.getElementById('btn-toggle-top-toolbar');
+                if (grid) grid.classList.add('hide-top-toolbar');
+                if (btn) { btn.classList.add('bg-white', 'text-apple-blue', 'shadow-[0_1px_3px_rgba(0,0,0,0.05)]'); btn.classList.remove('asset-muted'); }
+            }
+
+            let resizeTimer;
+            let ticking = false;
+
+            window.addEventListener('resize', () => {
+                if (!ticking) {
+                    window.requestAnimationFrame(() => {
+                        clearTimeout(resizeTimer);
+                        resizeTimer = setTimeout(() => {
+                            const grid = document.getElementById('charts-grid');
+                            const currentLayout = grid?.dataset?.currentLayout;
+                            if (currentLayout === '2v') {
+                                const isNowMobile = window.innerWidth < 768;
+                                const wasMobile = grid.dataset.lastOrientation === 'mobile';
+                                if (isNowMobile !== wasMobile) {
+                                    changeLayout('2v');
+                                }
+                            }
+                            ticking = false;
+                        }, 100); 
+                    });
+                    ticking = true;
+                }
+            });
+        };
+
+        function togglePreviewModal() {
+            const gridContainer = document.getElementById('charts-grid');
+            const backdrop = document.getElementById('preview-backdrop');
+            const header = document.getElementById('preview-header');
+            const mainCanvas = document.getElementById('main-canvas');
+            if (!gridContainer || !backdrop || !header) return;
+            
+            window.requestAnimationFrame(() => {
+                document.body.classList.add('animating-now');
+                if (backdrop.classList.contains('hidden')) {
+                    backdrop.classList.remove('hidden');
+                    header.classList.remove('hidden');
+                    header.classList.add('preview-active-header', 'flex'); 
+                    gridContainer.classList.add('preview-active-grid');
+                    if (mainCanvas) mainCanvas.style.zIndex = "110";
+                    
+                    void gridContainer.offsetWidth; 
+                    
+                    backdrop.classList.remove('opacity-0');
+                    header.classList.remove('opacity-0');
+                    
+                    /* DELAY DIPERCEPAT KE 60ms menyesuaikan 165Hz Easing */
+                    setTimeout(() => { document.body.classList.remove('animating-now'); }, 60); 
+                } else {
+                    backdrop.classList.add('opacity-0');
+                    header.classList.add('opacity-0');
+                    
+                    setTimeout(() => {
+                        gridContainer.classList.remove('preview-active-grid');
+                        header.classList.remove('preview-active-header', 'flex');
+                        backdrop.classList.add('hidden');
+                        header.classList.add('hidden');
+                        if (mainCanvas) mainCanvas.style.zIndex = "10";
+                        document.body.classList.remove('animating-now');
+                    }, 60); 
+                }
+            });
+        }
+
+        /* --- LOGIKA APPLE NOTES CLONE DENGAN SISTEM WARNA --- */
+        let notesData = [];
+
+        // Konfigurasi 5 Warna dan Maknanya
+        const noteColors = {
+            'yellow': { hex: 'bg-yellow-400', text: 'text-yellow-500', label: 'Ide / Strategi' },
+            'red': { hex: 'bg-red-500', text: 'text-red-500', label: 'Penting / Urgent' },
+            'green': { hex: 'bg-green-500', text: 'text-green-500', label: 'Profit / Berhasil' },
+            'blue': { hex: 'bg-blue-500', text: 'text-blue-500', label: 'Analisa / Pantauan' },
+            'purple': { hex: 'bg-purple-500', text: 'text-purple-500', label: 'Evaluasi / Belajar' }
+        };
+
+        function formatDateToAppleStyle(dateObj) {
+            const options = { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return dateObj.toLocaleDateString('id-ID', options).replace(',', ' pkl');
+        }
+
+        // Fungsi memilih warna saat pop up terbuka
+        function selectNoteColor(colorKey) {
+            document.getElementById('note-color').value = colorKey;
+            const labelObj = noteColors[colorKey] || noteColors['yellow'];
+            const labelEl = document.getElementById('note-color-label');
+            
+            labelEl.innerText = labelObj.label;
+            labelEl.className = `text-[11px] font-bold uppercase tracking-wider ${labelObj.text}`;
+            
+            document.querySelectorAll('.note-color-btn').forEach(btn => {
+                if (btn.dataset.color === colorKey) {
+                    btn.classList.add('scale-125', 'shadow-md', 'ring-2', 'ring-offset-1', 'ring-gray-200');
+                    btn.classList.remove('opacity-40');
+                } else {
+                    btn.classList.remove('scale-125', 'shadow-md', 'ring-2', 'ring-offset-1', 'ring-gray-200');
+                    btn.classList.add('opacity-40');
+                }
+            });
+        }
+
+        function openNoteModal(id = null) {
+            const modal = document.getElementById('note-modal');
+            const modalContent = document.getElementById('note-modal-content');
+            const btnDelete = document.getElementById('btn-delete-note');
+            const dateLabel = document.getElementById('note-date-label');
+            
+            document.getElementById('note-id').value = '';
+            document.getElementById('note-title').value = '';
+            document.getElementById('note-body').value = '';
+            
+            if (id !== null) {
+                const note = notesData.find(n => n.id === id);
+                if (note) {
+                    document.getElementById('note-id').value = note.id;
+                    document.getElementById('note-title').value = note.title;
+                    document.getElementById('note-body').value = note.body;
+                    dateLabel.innerText = formatDateToAppleStyle(new Date(note.updatedAt));
+                    btnDelete.classList.remove('hidden');
+                    // Terapkan warna tersimpan
+                    selectNoteColor(note.color || 'yellow');
+                }
+            } else {
+                dateLabel.innerText = formatDateToAppleStyle(new Date());
+                btnDelete.classList.add('hidden');
+                // Terapkan warna lalai (kuning)
+                selectNoteColor('yellow');
+            }
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                if (id === null) document.getElementById('note-title').focus();
+            }, 10);
+        }
+
+        function closeNoteModal() {
+            const modal = document.getElementById('note-modal');
+            const modalContent = document.getElementById('note-modal-content');
+            modal.classList.add('opacity-0');
+            modalContent.classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); }, 200);
+        }
+
+        function saveNote() {
+            const idInput = document.getElementById('note-id').value;
+            const title = document.getElementById('note-title').value.trim();
+            const body = document.getElementById('note-body').value.trim();
+            const colorKey = document.getElementById('note-color').value || 'yellow';
+            
+            if (!title && !body) {
+                closeNoteModal();
+                return;
+            }
+
+            const now = Date.now();
+            let newNote = {
+                id: idInput ? parseInt(idInput) : now,
+                title: title || 'Tanpa Judul',
+                body: body,
+                color: colorKey, // Menyimpan kod warna
+                updatedAt: now
+            };
+
+            if (idInput) {
+                const index = notesData.findIndex(n => n.id === parseInt(idInput));
+                notesData[index] = newNote;
+            } else {
+                notesData.unshift(newNote); 
+            }
+
+            renderNotes();
+            closeNoteModal();
+        }
+
+        function deleteNoteFromModal() {
+            const idInput = document.getElementById('note-id').value;
+            if (idInput) {
+                notesData = notesData.filter(n => n.id !== parseInt(idInput));
+                renderNotes();
+                closeNoteModal();
+            }
+        }
+
+        function renderNotes() {
+            const list = document.getElementById('notes-list');
+            const emptyState = document.getElementById('empty-notes-state');
+            const countLabel = document.getElementById('notes-count');
+            
+            const cards = list.querySelectorAll('.note-card');
+            cards.forEach(card => card.remove());
+
+            countLabel.innerText = notesData.length;
+
+            if (notesData.length === 0) {
+                emptyState.style.display = 'flex';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+
+            notesData.forEach(note => {
+                const card = document.createElement('div');
+                card.onclick = () => openNoteModal(note.id);
+                card.className = 'note-card bg-white/80 border border-[rgba(0,0,0,0.06)] rounded-[14px] p-4 aspect-[4/3] flex flex-col cursor-pointer shadow-sm hover:shadow-md transition-all group overflow-hidden relative';
+                
+                const previewBody = note.body.replace(/\n/g, ' '); 
+                const dateStr = new Date(note.updatedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                
+                // Mendapatkan objek warna
+                const colorKey = note.color || 'yellow';
+                const colorObj = noteColors[colorKey];
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 mb-1">
+                        <h4 class="font-black text-[15px] text-[var(--text-main)] line-clamp-1 tracking-tight flex-grow">${note.title}</h4>
+                        <!-- TITIK WARNA PADA KAD -->
+                        <div class="w-3 h-3 rounded-full shrink-0 ${colorObj.hex} shadow-sm mt-1 border border-white" title="${colorObj.label}"></div>
+                    </div>
+                    <p class="text-[13px] text-[var(--text-muted)] leading-relaxed line-clamp-3 flex-grow">${previewBody}</p>
+                    <div class="text-[11px] text-gray-400 font-bold mt-2 pt-2 border-t border-[rgba(0,0,0,0.03)] flex justify-between items-center shrink-0">
+                        <span>${dateStr}</span>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+        
+        renderNotes();
+
+        /* --- LOGIKA MANAJEMEN METODE TRADING (Sistem File Base64 In-Memory) --- */
+        let methodsData = [];
+
+        // Konversi file ke format Base64 yang aman untuk disimpan
+        function getBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        function openMethodModal(id = null) {
+            const modal = document.getElementById('method-modal');
+            const modalContent = document.getElementById('method-modal-content');
+            const form = document.getElementById('method-form');
+            const title = document.getElementById('modal-title');
+            
+            form.reset();
+            document.getElementById('method-id').value = '';
+
+            if (id !== null) {
+                const method = methodsData.find(m => m.id === id);
+                if (method) {
+                    title.innerText = 'Edit Metode Trading';
+                    document.getElementById('method-id').value = method.id;
+                    document.getElementById('method-name').value = method.name;
+                    document.getElementById('method-desc').value = method.desc;
+                }
+            } else {
+                title.innerText = 'Tambah Metode Baru';
+            }
+
+            modal.classList.remove('hidden');
+            // Sedikit delay agar transisi CSS berjalan mulus
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeMethodModal() {
+            const modal = document.getElementById('method-modal');
+            const modalContent = document.getElementById('method-modal-content');
+            
+            modal.classList.add('opacity-0');
+            modalContent.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+
+        async function saveMethod(event) {
+            event.preventDefault();
+            
+            const idInput = document.getElementById('method-id').value;
+            const name = document.getElementById('method-name').value;
+            const desc = document.getElementById('method-desc').value;
+            
+            const pdfFile = document.getElementById('method-pdf').files[0];
+            const wordFile = document.getElementById('method-word').files[0];
+            const imageFile = document.getElementById('method-image').files[0];
+
+            let newMethod = {
+                id: idInput ? parseInt(idInput) : Date.now(),
+                name: name,
+                desc: desc,
+                pdf: null,
+                pdfName: '',
+                word: null,
+                wordName: '',
+                image: null
+            };
+
+            // Jika sedang edit, pertahankan file lama jika tidak ada file baru yang diunggah
+            if (idInput) {
+                const existing = methodsData.find(m => m.id === parseInt(idInput));
+                if (existing) {
+                    newMethod.pdf = existing.pdf;
+                    newMethod.pdfName = existing.pdfName;
+                    newMethod.word = existing.word;
+                    newMethod.wordName = existing.wordName;
+                    newMethod.image = existing.image;
+                }
+            }
+
+            // Proses File Baru Asinkron
+            if (pdfFile) { newMethod.pdf = await getBase64(pdfFile); newMethod.pdfName = pdfFile.name; }
+            if (wordFile) { newMethod.word = await getBase64(wordFile); newMethod.wordName = wordFile.name; }
+            if (imageFile) { newMethod.image = await getBase64(imageFile); }
+
+            if (idInput) {
+                const index = methodsData.findIndex(m => m.id === parseInt(idInput));
+                methodsData[index] = newMethod;
+            } else {
+                methodsData.push(newMethod);
+            }
+
+            renderMethods();
+            closeMethodModal();
+        }
+
+        function deleteMethod(id) {
+            methodsData = methodsData.filter(m => m.id !== id);
+            renderMethods();
+        }
+
+        function downloadFile(dataUrl, filename) {
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        /* --- FUNGSI BARU: BUKA & TUTUP VIEWER METODE --- */
+        function openViewModal(id) {
+            const method = methodsData.find(m => m.id === id);
+            if (!method) return;
+
+            const modal = document.getElementById('view-method-modal');
+            const modalContent = document.getElementById('view-method-modal-content');
+            
+            // Masukkan Data Teks
+            document.getElementById('view-method-name').innerText = method.name;
+            document.getElementById('view-method-desc').innerText = method.desc;
+
+            // Logika Tampilkan Gambar
+            const imgContainer = document.getElementById('view-image-container');
+            const imgEl = document.getElementById('view-method-image');
+            if (method.image) {
+                imgEl.src = method.image;
+                imgContainer.classList.remove('hidden');
+                imgContainer.classList.add('flex');
+            } else {
+                imgContainer.classList.add('hidden');
+                imgContainer.classList.remove('flex');
+                imgEl.src = '';
+            }
+
+            // Logika Tampilkan Iframe PDF
+            const pdfContainer = document.getElementById('view-pdf-container');
+            const pdfEl = document.getElementById('view-method-pdf');
+            const pdfName = document.getElementById('view-pdf-name');
+            if (method.pdf) {
+                pdfEl.src = method.pdf; // Base64 disuntikkan langsung ke iframe
+                pdfName.innerText = method.pdfName || 'metode.pdf';
+                pdfContainer.classList.remove('hidden');
+                pdfContainer.classList.add('flex');
+            } else {
+                pdfContainer.classList.add('hidden');
+                pdfContainer.classList.remove('flex');
+                pdfEl.src = '';
+            }
+
+            // Logika Tampilkan Kartu Word
+            const wordContainer = document.getElementById('view-word-container');
+            const wordName = document.getElementById('view-word-name');
+            const wordBtn = document.getElementById('view-word-download-btn');
+            if (method.word) {
+                wordName.innerText = method.wordName || 'metode.docx';
+                wordBtn.onclick = () => downloadFile(method.word, method.wordName || 'metode.docx');
+                wordContainer.classList.remove('hidden');
+                wordContainer.classList.add('flex');
+            } else {
+                wordContainer.classList.add('hidden');
+                wordContainer.classList.remove('flex');
+                wordBtn.onclick = null;
+            }
+
+            // Animasi Tampil
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeViewModal() {
+            const modal = document.getElementById('view-method-modal');
+            const modalContent = document.getElementById('view-method-modal-content');
+            
+            modal.classList.add('opacity-0');
+            modalContent.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                // Mengosongkan SRC (memori) gambar dan iframe PDF agar RAM tetap lega saat ditutup
+                document.getElementById('view-method-pdf').src = '';
+                document.getElementById('view-method-image').src = '';
+            }, 200);
+        }
+
+        function renderMethods() {
+            const list = document.getElementById('methods-list');
+            const emptyState = document.getElementById('empty-method-state');
+            
+            // Bersihkan semua kartu yang ada kecuali status kosong
+            const cards = list.querySelectorAll('.method-card');
+            cards.forEach(card => card.remove());
+
+            if (methodsData.length === 0) {
+                emptyState.style.display = 'flex';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+
+            methodsData.forEach(method => {
+                const card = document.createElement('div');
+                card.className = 'method-card glass-panel rounded-xl overflow-hidden border border-[rgba(0,0,0,0.05)] flex flex-col shadow-sm transition-all hover:shadow-md';
+                
+                // Bagian Gambar
+                let imageHtml = '';
+                if (method.image) {
+                    imageHtml = `<div class="w-full h-32 bg-gray-100 border-b border-[rgba(0,0,0,0.05)] overflow-hidden">
+                                    <img src="${method.image}" alt="Metode Thumbnail" class="w-full h-full object-cover">
+                                 </div>`;
+                }
+
+                // Bagian Dokumen Lampiran (Indikator saja)
+                let attachmentsHtml = '';
+                if (method.pdf || method.word) {
+                    attachmentsHtml += `<div class="mt-3 flex flex-wrap gap-2">`;
+                    if (method.pdf) {
+                        attachmentsHtml += `<span class="flex items-center gap-1 bg-red-50 text-red-600 px-2 py-0.5 rounded text-[10px] font-bold border border-red-100" title="${method.pdfName}">
+                                                PDF Dilampirkan
+                                            </span>`;
+                    }
+                    if (method.word) {
+                        attachmentsHtml += `<span class="flex items-center gap-1 bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-[10px] font-bold border border-blue-100" title="${method.wordName}">
+                                                Word Dilampirkan
+                                            </span>`;
+                    }
+                    attachmentsHtml += `</div>`;
+                }
+
+                card.innerHTML = `
+                    ${imageHtml}
+                    <div class="p-4 flex flex-col flex-grow">
+                        <h4 class="font-black text-[15px] text-[var(--text-main)] mb-1">${method.name}</h4>
+                        <p class="text-[12px] text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap flex-grow line-clamp-3">${method.desc}</p>
+                        ${attachmentsHtml}
+                        <div class="mt-4 pt-3 border-t border-[rgba(0,0,0,0.05)] flex justify-end gap-1.5">
+                            <button onclick="openViewModal(${method.id})" class="text-[var(--text-muted)] hover:text-green-600 p-1.5 rounded-md hover:bg-green-50 transition-colors" title="Lihat Detail">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                            <button onclick="openMethodModal(${method.id})" class="text-[var(--text-muted)] hover:text-apple-blue p-1.5 rounded-md hover:bg-blue-50 transition-colors" title="Edit">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </button>
+                            <button onclick="deleteMethod(${method.id})" class="text-[var(--text-muted)] hover:text-red-500 p-1.5 rounded-md hover:bg-red-50 transition-colors" title="Hapus">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+    </script>
+</body>
+</html>
